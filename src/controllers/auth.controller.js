@@ -7,7 +7,7 @@
  */
 
 const bcrypt = require('bcryptjs')
-const { createToken } = require('../services')
+const { createToken, decodeForRefresh } = require('../services')
 const userService = require('../services/user.service')
 const { generateResetCode, CODE_TTL_MS, MAX_ATTEMPTS } = require('../utils/passwordReset')
 const { sendPasswordResetEmail, isMailerConfigured } = require('../utils/resetEmail')
@@ -105,6 +105,43 @@ async function login(req, res) {
   } catch (error) {
     console.error('[auth/login]', error.message)
     res.status(500).json({ error: 'Login failed' })
+  }
+}
+
+// POST /api/auth/refresh
+//
+// Exchanges a still-valid — or recently-expired, within the grace window — token
+// for a fresh 30-day one. Deliberately a PUBLIC route (not behind the auth
+// middleware): the middleware rejects expired tokens before any handler runs,
+// so the stricter verification happens here via decodeForRefresh instead.
+// There is no separate refresh token and no server-side token store; the
+// bearer token itself is the credential, same signing key as login.
+async function refresh(req, res) {
+  try {
+    const header = req.headers.authorization || ''
+    const token = header.split(' ')[1]
+    if (!token) {
+      return res.status(401).json({ error: 'Token required' })
+    }
+
+    let userId
+    try {
+      userId = await decodeForRefresh(token)
+    } catch (_) {
+      return res.status(401).json({ error: 'Token not refreshable' })
+    }
+
+    // The account must still exist — a deleted user's token must not be
+    // renewable forever.
+    const user = await userService.getUserById(userId)
+    if (!user) {
+      return res.status(401).json({ error: 'Token not refreshable' })
+    }
+
+    res.json({ token: createToken(user.user_id), user_id: user.user_id })
+  } catch (error) {
+    console.error('[auth/refresh]', error.message)
+    res.status(500).json({ error: 'Refresh failed' })
   }
 }
 
@@ -269,4 +306,4 @@ async function resetPassword(req, res) {
   }
 }
 
-module.exports = { register, login, me, forgotPassword, resetPassword }
+module.exports = { register, login, refresh, me, forgotPassword, resetPassword }
