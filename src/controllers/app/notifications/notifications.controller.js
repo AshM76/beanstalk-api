@@ -126,9 +126,38 @@ function requireAdmin(req, res) {
 async function registerToken(req, res) {
   const userId = req.user && req.user.user_id;
   if (!userId) return res.status(401).json({ error: "Authentication required" });
-  const { token, platform } = req.body || {};
+  const { token, platform, device_id: deviceId } = req.body || {};
   if (!token) return res.status(400).json({ error: "token is required" });
-  deviceTokens.registerToken(userId, token, platform);
+  const { newDevice } = deviceTokens.registerToken(userId, token, platform, deviceId);
+
+  // Security notice on a genuinely new device (not token rotation). Fire-and-
+  // forget; a mail failure must never fail registration.
+  if (newDevice) {
+    Promise.resolve()
+      .then(async () => {
+        const userService = require("../../../services/user.service");
+        const {
+          sendNotificationEmail,
+          buildNewDeviceEmail,
+        } = require("../../../utils/notificationEmail");
+        const user = await userService.getUserById(userId);
+        if (!user || !user.email) return;
+        const tpl = buildNewDeviceEmail({
+          name: user.name,
+          platform,
+          when: new Date().toUTCString(),
+        });
+        await sendNotificationEmail({
+          userId,
+          to: user.email,
+          category: "security",
+          subject: tpl.subject,
+          title: tpl.title,
+          html: tpl.html,
+        });
+      })
+      .catch((e) => console.error("[email] new-device notice failed:", e.message));
+  }
   return res.status(200).json({ message: "Device token registered" });
 }
 
