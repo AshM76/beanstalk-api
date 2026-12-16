@@ -53,6 +53,11 @@ app.use('/api', require('./routes/api/auth.route'))
 // remain public (mobile image widgets can't send Authorization headers).
 app.use('/api', require('./routes/api/asset.route'))
 
+// ── Routes: email preferences ─────────────────────────────────
+// Also ABOVE the market router: GET /email/unsubscribe is a public link
+// opened from an email client, which sends no Authorization header.
+app.use('/api', require('./routes/api/email.route'))
+
 // ── Routes: shared ────────────────────────────────────────────
 app.use('/api', require('./routes/api/market.route'))        // Alpaca market data
 app.use('/api', require('./routes/api/roles.route'))

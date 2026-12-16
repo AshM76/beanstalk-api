@@ -218,4 +218,20 @@ if (BEANSTALK_ENVIRONMENT == 'production' && !isBehindProxyTls) {
 //
 DealsAutoProcess.dealsAutoClosed();
 
+// ── Weekly digest email ─────────────────────────────────────────
+// Mondays 14:00 UTC (~9am ET) by default; override with
+// BEANSTALK_DIGEST_CRON, disable with BEANSTALK_DIGEST_CRON=off.
+// Harmless without SMTP secrets: every send no-ops with a log line.
+{
+    const digestCron = process.env.BEANSTALK_DIGEST_CRON || '0 14 * * 1'
+    if (digestCron !== 'off') {
+        const cron = require('node-cron')
+        const { runWeeklyDigest } = require('./services/emailNotifications.service')
+        cron.schedule(digestCron, () => {
+            runWeeklyDigest().catch(err => console.error('[email] digest cron failed:', err.message))
+        })
+        console.log(`[Beanstalk] :: weekly digest scheduled (${digestCron})`)
+    }
+}
+
 

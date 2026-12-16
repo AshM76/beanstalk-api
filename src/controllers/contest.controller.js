@@ -484,6 +484,12 @@ async function concludeContest(req, res) {
     // draft — an admin still reviews and publishes before kids see anything.
     maybeAutoGenerateRecap(contestId)
 
+    // Email every participant their final rank. Also fire-and-forget: a mail
+    // failure must never fail the conclude. No-op when SMTP is unconfigured.
+    require('../services/emailNotifications.service')
+      .sendContestRecapEmails(contestId)
+      .catch((err) => console.error(`[email] recap emails for ${contestId} failed:`, err.message))
+
     res.json({
       contest_id: result.contest_id,
       concluded_at: result.concluded_at,
