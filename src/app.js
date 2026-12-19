@@ -47,6 +47,17 @@ app.use('/api', require('./routes/web/clinicians.route'))    // mentors
 // ── Routes: auth (in-memory / test mode) ──────────────────────
 app.use('/api', require('./routes/api/auth.route'))
 
+// ── Apple app-site association ────────────────────────────────
+// Lets iOS associate the Beanstalk app with this host (webcredentials), which
+// is what makes the keychain offer to save/autofill the login password.
+// Apple's CDN fetches this URL anonymously; it must be public, unredirected
+// JSON at exactly this path.
+app.get('/.well-known/apple-app-site-association', (req, res) => {
+  res.type('application/json').json({
+    webcredentials: { apps: ['NDRF4GQ9KH.com.ashaanvi.beanstalk'] },
+  })
+})
+
 // ── Routes: contest assets ────────────────────────────────────
 // Must stay ABOVE the market router: market.route.js runs `router.use(auth)`
 // for every /api/* request that reaches it, and GET /contest-assets/:id must
